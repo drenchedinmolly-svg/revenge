@@ -1486,16 +1486,18 @@ local function flyStep()
 end
 
 table.insert(getgenv().RevengeTool.conns, RunService.RenderStepped:Connect(function(dt)
-    local ok,err=pcall(function()
-        updateFOV(); aimStep(); silentUpdate(); triggerStep()
-        speedStep(); flyStep(); antiAimStep(); skyGuard(); noclipStep(); antiSpectateStep(); skinStep()
-        hitboxStep(); applyVisuals()
-        espTick=espTick+1
-        if espTick >= Config.ESPRefresh then espTick=0; updateESP() end
-        fa=fa+dt; fc=fc+1
-        if fa>=0.5 then fps=math.floor(fc/fa); fc=0; fa=0; wmT.Text=string.format("REVENGE  //  %d fps",fps) end
-    end)
-    if not ok then warn("[revenge] "..tostring(err)) end
+    local function run(name, fn)
+        local ok,err = pcall(fn)
+        if not ok then warn("[revenge:"..name.."] "..tostring(err)) end
+    end
+    run("fov",updateFOV); run("aim",aimStep); run("silent",silentUpdate); run("trigger",triggerStep)
+    run("speed",speedStep); run("fly",flyStep); run("antiaim",antiAimStep)
+    run("skyguard",skyGuard); run("noclip",noclipStep); run("antispec",antiSpectateStep)
+    run("skin",skinStep); run("hitbox",hitboxStep); run("visuals",applyVisuals)
+    espTick=espTick+1
+    if espTick >= Config.ESPRefresh then espTick=0; run("esp",updateESP) end
+    fa=fa+dt; fc=fc+1
+    if fa>=0.5 then fps=math.floor(fc/fa); fc=0; fa=0; wmT.Text=string.format("REVENGE  //  %d fps",fps) end
 end))
 
 print("[Revenge v4] loaded - "..Config.MenuKeyName.." = menu - profile: "..Config.ProfileName)
