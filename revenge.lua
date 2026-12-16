@@ -3,16 +3,82 @@
 -- universal Roblox R15/R6: Da Hood, Brutal PVP, etc.
 
 print("[Revenge] script starting load...")
+
+-- ================= KEY SYSTEM =================
+-- CHANGE this URL to your public keys.json on GitHub.
+-- Format: {"keys":["KEY1","KEY2",...]}
+local KEYS_URL = "https://raw.githubusercontent.com/drenchedinmolly-svg/revenge/main/keys.json"
+local FALLBACK_KEYS = { "REVENGE-FREE-2026" }  -- used only if fetch fails
+
+local VALID_KEYS = FALLBACK_KEYS
+pcall(function()
+    local raw = game:HttpGet(KEYS_URL)
+    local data = game:GetService("HttpService"):JSONDecode(raw)
+    if data and data.keys then VALID_KEYS = data.keys end
+end)
+
+local function keyPrompt()
+    if getgenv().RevengeToolAuth then return true end
+    local ok=false; local done=false
+    local sg=Instance.new("ScreenGui")
+    sg.Name="RevengeKeyGate"; sg.IgnoreGuiInset=true; sg.ResetOnSpawn=false
+    pcall(function() sg.Parent=game:GetService("CoreGui") end)
+    if not sg.Parent then sg.Parent=game.Players.LocalPlayer:WaitForChild("PlayerGui") end
+    local bg=Instance.new("Frame",sg); bg.Size=UDim2.new(1,0,1,0)
+    bg.BackgroundColor3=Color3.fromRGB(8,6,12); bg.BackgroundTransparency=0.15; bg.BorderSizePixel=0
+    local card=Instance.new("Frame",sg)
+    card.Size=UDim2.new(0,340,0,180); card.Position=UDim2.new(0.5,-170,0.5,-90)
+    card.BackgroundColor3=Color3.fromRGB(16,13,22); card.BorderSizePixel=0
+    local c=Instance.new("UICorner",card); c.CornerRadius=UDim.new(0,10)
+    local s=Instance.new("UIStroke",card); s.Color=Color3.fromRGB(190,20,60); s.Thickness=1
+    local t=Instance.new("TextLabel",card)
+    t.Size=UDim2.new(1,-20,0,28); t.Position=UDim2.new(0,10,0,12)
+    t.BackgroundTransparency=1; t.Text="REVENGE  //  enter key"
+    t.TextColor3=Color3.fromRGB(235,230,240); t.Font=Enum.Font.Code; t.TextSize=14
+    t.TextXAlignment=Enum.TextXAlignment.Left
+    local sub=Instance.new("TextLabel",card)
+    sub.Size=UDim2.new(1,-20,0,16); sub.Position=UDim2.new(0,10,0,40)
+    sub.BackgroundTransparency=1; sub.Text="built by olivia · .gg/ojailbreaks"
+    sub.TextColor3=Color3.fromRGB(130,130,140); sub.Font=Enum.Font.Code; sub.TextSize=10
+    sub.TextXAlignment=Enum.TextXAlignment.Left
+    local tb=Instance.new("TextBox",card)
+    tb.Size=UDim2.new(1,-20,0,32); tb.Position=UDim2.new(0,10,0,68)
+    tb.BackgroundColor3=Color3.fromRGB(28,22,38); tb.TextColor3=Color3.fromRGB(235,230,240)
+    tb.PlaceholderText="paste key here"; tb.Text=""
+    tb.Font=Enum.Font.Code; tb.TextSize=12; tb.BorderSizePixel=0; tb.ClearTextOnFocus=false
+    local tc=Instance.new("UICorner",tb); tc.CornerRadius=UDim.new(0,5)
+    local err=Instance.new("TextLabel",card)
+    err.Size=UDim2.new(1,-20,0,14); err.Position=UDim2.new(0,10,0,106)
+    err.BackgroundTransparency=1; err.Text=""
+    err.TextColor3=Color3.fromRGB(230,60,80); err.Font=Enum.Font.Code; err.TextSize=10
+    err.TextXAlignment=Enum.TextXAlignment.Left
+    local btn=Instance.new("TextButton",card)
+    btn.Size=UDim2.new(1,-20,0,32); btn.Position=UDim2.new(0,10,0,128)
+    btn.BackgroundColor3=Color3.fromRGB(190,20,60); btn.TextColor3=Color3.fromRGB(255,255,255)
+    btn.Text="UNLOCK"; btn.Font=Enum.Font.Code; btn.TextSize=12
+    btn.BorderSizePixel=0; btn.AutoButtonColor=true
+    local bc=Instance.new("UICorner",btn); bc.CornerRadius=UDim.new(0,5)
+    local function check()
+        local k=tb.Text
+        for _,v in ipairs(VALID_KEYS) do
+            if k==v then ok=true; done=true; sg:Destroy(); return end
+        end
+        err.Text="// invalid key — join discord for one"
+        tb.Text=""
+    end
+    btn.MouseButton1Click:Connect(check)
+    tb.FocusLost:Connect(function(enter) if enter then check() end end)
+    while not done do task.wait() end
+    getgenv().RevengeToolAuth = ok
+    return ok
+end
+
+if not keyPrompt() then return end
+-- ================= END KEY SYSTEM =================
+
 if getgenv().RevengeTool then
     pcall(function() getgenv().RevengeTool.Destroy() end)
 end
--- nuke stale saved profile that may have broken config
-pcall(function()
-    if delfile and isfile and isfile("RevengeTool/default.json") then
-        delfile("RevengeTool/default.json")
-        print("[Revenge] cleared stale default profile")
-    end
-end)
 getgenv().RevengeTool = { conns = {}, drawings = {}, hookInstalled = false }
 
 local Players          = game:GetService("Players")
@@ -71,6 +137,7 @@ local function defaultConfig()
         PurpleTint=false, TintIntensity=0.5, Saturation=0, TimeOfDay=14,
         TintR=180, TintG=100, TintB=255, SkyTint=false,
         HardLock=false,
+        SkinMode="Off", SkinInvisible=false, SkinScale=1,
         BGImageID="", BGDim=0.55, PanelTrans=0.35,
         SpinbotEnabled=false, SpinbotSpeed=30,
         HitboxEnabled=false, HitboxSize=10, HitboxTrans=0.7,
@@ -844,7 +911,7 @@ makeKeybind(risky,"Fly Toggle Key","Fly",
     function() return Config.FlyKeyName end,
     function(kind,code,name) Config.FlyKey=code; Config.FlyKeyName=name end)
 makeToggle(risky,"Anti-Aim [RISKY]",function() return Config.AntiAimEnabled end,function(v) Config.AntiAimEnabled=v end)
-makeDropdown(risky,"Anti-Aim Mode",{"Spin","Backward","Jitter"},
+makeDropdown(risky,"Anti-Aim Mode",{"Spin","Backward","Jitter","LegitYaw","Desync","Pitch"},
     function() return Config.AntiAimMode end, function(v) Config.AntiAimMode=v end)
 makeToggle(risky,"Infinite Jump [RISKY]",function() return Config.InfJump end,function(v) Config.InfJump=v end)
 makeToggle(risky,"No Clip [RISKY]",function() return Config.NoClip end,function(v) Config.NoClip=v end)
@@ -852,6 +919,16 @@ makeToggle(risky,"Jump Reset [RISKY]",function() return Config.JumpReset end,fun
 makeKeybind(risky,"Jump Reset Key","JumpReset",
     function() return Config.JumpResetKeyName end,
     function(kind,code,name) Config.JumpResetKey=code; Config.JumpResetKeyName=name end)
+
+local skin=makeTab("SKIN")
+makeDropdown(skin,"Skin Mode",{"Off","Blackout","TungTung","Neon","Chrome"},
+    function() return Config.SkinMode end, function(v) Config.SkinMode=v end)
+makeToggle(skin,"Invisible",function() return Config.SkinInvisible end,function(v) Config.SkinInvisible=v end)
+local skinInfo=Instance.new("TextLabel",skin)
+skinInfo.Size=UDim2.new(1,-4,0,60); skinInfo.BackgroundTransparency=1
+skinInfo.Text="Client-side only. Other players\nsee your real avatar. Blackout +\nInvisible = you fully gone on your\nown screen (keeps aim/esp working)."
+skinInfo.TextColor3=Theme.TextMuted; skinInfo.Font=Enum.Font.Code; skinInfo.TextSize=10
+skinInfo.TextWrapped=true; skinInfo.TextXAlignment=Enum.TextXAlignment.Left
 
 local col=makeTab("COLORS")
 makeColour(col,"Visible","ColorVisible")
@@ -892,6 +969,7 @@ makeButton(prof,"SAVE PROFILE",function()
     local ok,msg=saveProfile(Config.ProfileName)
     statusLbl.Text=(ok and "✓ saved: " or "✗ ")..tostring(msg).." ("..Config.ProfileName..")"
     statusLbl.TextColor3=ok and Theme.Good or Theme.Bad
+    pcall(function() refreshList() end)
 end)
 makeButton(prof,"LOAD PROFILE",function()
     local n=nameTB.Text~="" and nameTB.Text or "default"
@@ -923,10 +1001,42 @@ profList.Size=UDim2.new(1,-4,0,60); profList.BackgroundTransparency=1
 profList.TextColor3=Theme.TextDim; profList.Font=Enum.Font.Code; profList.TextSize=10
 profList.TextXAlignment=Enum.TextXAlignment.Left; profList.TextYAlignment=Enum.TextYAlignment.Top
 profList.TextWrapped=true
+local listContainer=Instance.new("Frame",prof)
+listContainer.Size=UDim2.new(1,-4,0,0)
+listContainer.BackgroundTransparency=1; listContainer.AutomaticSize=Enum.AutomaticSize.Y
+local ll=Instance.new("UIListLayout",listContainer)
+ll.Padding=UDim.new(0,3)
+
 local function refreshList()
+    for _,c in ipairs(listContainer:GetChildren()) do
+        if c:IsA("TextButton") then c:Destroy() end
+    end
     local ps=listProfiles()
-    if #ps==0 then profList.Text="// no saved profiles" return end
-    profList.Text="// saved: "..table.concat(ps,", ")
+    if #ps==0 then
+        local empty=Instance.new("TextLabel",listContainer)
+        empty.Size=UDim2.new(1,0,0,20); empty.BackgroundTransparency=1
+        empty.Text="// no saved profiles"; empty.TextColor3=Theme.TextDim
+        empty.Font=Enum.Font.Code; empty.TextSize=10; empty.TextXAlignment=Enum.TextXAlignment.Left
+        return
+    end
+    for _,n in ipairs(ps) do
+        local b=Instance.new("TextButton",listContainer)
+        b.Size=UDim2.new(1,0,0,24); b.BackgroundColor3=Theme.PanelAlt
+        b.Text="  "..n.."    [click to load]"; b.TextColor3=Theme.Text
+        b.Font=Enum.Font.Code; b.TextSize=11; b.BorderSizePixel=0
+        b.TextXAlignment=Enum.TextXAlignment.Left; b.AutoButtonColor=true
+        corner(b,4)
+        b.MouseButton1Click:Connect(function()
+            local ok,msg=loadProfile(n)
+            if ok then
+                statusLbl.Text="✓ loaded: "..n.." — re-execute to refresh menu"
+                statusLbl.TextColor3=Theme.Good
+                nameTB.Text=n; Config.ProfileName=n
+            else
+                statusLbl.Text="✗ "..tostring(msg); statusLbl.TextColor3=Theme.Bad
+            end
+        end)
+    end
 end
 refreshList()
 
@@ -970,12 +1080,18 @@ table.insert(getgenv().RevengeTool.conns, UserInputService.InputBegan:Connect(fu
     if input.KeyCode and input.KeyCode.Name==Config.FlyKey then Config.FlyEnabled = not Config.FlyEnabled end
     if input.KeyCode and input.KeyCode.Name==Config.TriggerKey then triggerHeld=true end
     if Config.InfJump and input.KeyCode==Enum.KeyCode.Space then
-        local c=LocalPlayer.Character; local h=c and c:FindFirstChildOfClass("Humanoid")
-        if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+        local c=LocalPlayer.Character
+        local hrp=c and c:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 50, hrp.AssemblyLinearVelocity.Z)
+        end
     end
     if Config.JumpReset and input.KeyCode and input.KeyCode.Name==Config.JumpResetKey then
-        local c=LocalPlayer.Character; local h=c and c:FindFirstChildOfClass("Humanoid")
-        if h then h:ChangeState(Enum.HumanoidStateType.Landed); task.wait(); h:ChangeState(Enum.HumanoidStateType.Jumping) end
+        local c=LocalPlayer.Character
+        local hrp=c and c:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 50, hrp.AssemblyLinearVelocity.Z)
+        end
     end
 end))
 table.insert(getgenv().RevengeTool.conns, UserInputService.InputEnded:Connect(function(input)
@@ -1136,11 +1252,63 @@ local function antiAimStep()
     if Config.AntiAimMode=="Spin" then
         hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(45), 0)
     elseif Config.AntiAimMode=="Backward" then
-        local pos=hrp.Position
-        hrp.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(180 + Camera.CFrame.LookVector.X*0), 0)
+        hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, math.rad(180), 0)
     elseif Config.AntiAimMode=="Jitter" then
-        local a = math.random(0, 360)
-        hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, math.rad(a), 0)
+        hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, math.rad(math.random(0,360)), 0)
+    elseif Config.AntiAimMode=="LegitYaw" then
+        -- subtle 45deg offset from camera; doesn't look like spinbot
+        local look = Camera.CFrame.LookVector
+        local yaw = math.atan2(-look.X, -look.Z) + math.rad(45)
+        hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, yaw, 0)
+    elseif Config.AntiAimMode=="Desync" then
+        -- alternate per frame between -30 and +30 so aimbots targeting avg miss
+        local off = (tick()%0.1 < 0.05) and math.rad(30) or math.rad(-30)
+        hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, off, 0)
+    elseif Config.AntiAimMode=="Pitch" then
+        -- aim head up; aimbots locking head height miss
+        hrp.CFrame = hrp.CFrame * CFrame.Angles(math.rad(60), 0, 0)
+    end
+end
+
+local skinOrig={}
+local function skinStep()
+    local c=LocalPlayer.Character; if not c then return end
+    if Config.SkinMode=="Off" and not Config.SkinInvisible and Config.SkinScale==1 then
+        -- restore
+        for part,data in pairs(skinOrig) do
+            if part.Parent then
+                part.Color=data.c; part.Material=data.m
+                part.Transparency=data.t; part.Size=data.s
+            end
+        end
+        skinOrig={}
+        for _,a in ipairs(c:GetChildren()) do
+            if a:IsA("Accessory") then a.Handle.Transparency=0 end
+            if a:IsA("Shirt") or a:IsA("Pants") or a:IsA("ShirtGraphic") then a.Enabled=true end
+        end
+        return
+    end
+    for _,p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then
+            if not skinOrig[p] then skinOrig[p]={c=p.Color,m=p.Material,t=p.Transparency,s=p.Size} end
+            if Config.SkinMode=="Blackout" then
+                p.Color=Color3.new(); p.Material=Enum.Material.SmoothPlastic
+            elseif Config.SkinMode=="TungTung" then
+                p.Color=Color3.fromRGB(139,90,43); p.Material=Enum.Material.Wood
+            elseif Config.SkinMode=="Neon" then
+                p.Color=Color3.fromRGB(190,20,60); p.Material=Enum.Material.Neon
+            elseif Config.SkinMode=="Chrome" then
+                p.Color=Color3.fromRGB(230,230,230); p.Material=Enum.Material.Metal
+            end
+            if Config.SkinInvisible then p.Transparency=1 else p.Transparency=skinOrig[p].t end
+        end
+    end
+    -- hide accessories + clothing for clean look modes
+    for _,a in ipairs(c:GetChildren()) do
+        if a:IsA("Accessory") then a.Handle.Transparency = (Config.SkinInvisible or Config.SkinMode~="Off") and 1 or 0 end
+        if a:IsA("Shirt") or a:IsA("Pants") or a:IsA("ShirtGraphic") then
+            a.Enabled = (Config.SkinMode=="Off")
+        end
     end
 end
 
@@ -1206,7 +1374,7 @@ end
 table.insert(getgenv().RevengeTool.conns, RunService.RenderStepped:Connect(function(dt)
     local ok,err=pcall(function()
         updateFOV(); aimStep(); silentUpdate(); triggerStep()
-        speedStep(); flyStep(); antiAimStep(); skyGuard(); noclipStep(); antiSpectateStep()
+        speedStep(); flyStep(); antiAimStep(); skyGuard(); noclipStep(); antiSpectateStep(); skinStep()
         spinbotStep(dt); hitboxStep(); applyVisuals()
         espTick=espTick+1
         if espTick >= Config.ESPRefresh then espTick=0; updateESP() end
