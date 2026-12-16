@@ -1242,13 +1242,13 @@ local function applyVisuals()
     else
         cc.Saturation = 0; cc.Contrast = 0
     end
-    local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+    local tatm = Lighting:FindFirstChild("RevengeTintAtm")
     if Config.SkyTint and Config.PurpleTint then
-        if not atm then atm = Instance.new("Atmosphere", Lighting); atm.Name="RevengeAtm" end
-        atm.Color = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
-        atm.Decay = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
-        atm.Density = 0.4
-    elseif atm and atm.Name=="RevengeAtm" then atm:Destroy() end
+        if not tatm then tatm = Instance.new("Atmosphere", Lighting); tatm.Name="RevengeTintAtm" end
+        tatm.Color = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
+        tatm.Decay = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
+        tatm.Density = 0.4
+    elseif tatm then tatm:Destroy() end
 end
 
 local function spinbotStep(dt)
