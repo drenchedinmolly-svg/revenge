@@ -61,8 +61,27 @@ pcall(function()
     end
 end)
 
+local AUTH_FILE = "RevengeTool/auth.txt"
+local function tryStoredKey()
+    if not (readfile and isfile) then return false end
+    if not isfile(AUTH_FILE) then return false end
+    local ok, saved = pcall(readfile, AUTH_FILE)
+    if not ok or not saved or saved == "" then return false end
+    local h = sha256(saved):lower()
+    return VALID_HASHES[h] == true
+end
+local function saveKey(k)
+    if not writefile then return end
+    if makefolder and not isfolder("RevengeTool") then pcall(makefolder, "RevengeTool") end
+    pcall(writefile, AUTH_FILE, k)
+end
+
 local function keyPrompt()
     if getgenv().RevengeToolAuth then return true end
+    if tryStoredKey() then
+        getgenv().RevengeToolAuth = true
+        return true
+    end
     local ok=false; local done=false
     local sg=Instance.new("ScreenGui")
     sg.Name="RevengeKeyGate"; sg.IgnoreGuiInset=true; sg.ResetOnSpawn=false
@@ -107,6 +126,7 @@ local function keyPrompt()
         if k ~= "" then
             local h = sha256(k):lower()
             if VALID_HASHES[h] then
+                saveKey(k)
                 ok=true; done=true; sg:Destroy(); return
             end
         end
@@ -142,6 +162,14 @@ local Camera      = Workspace.CurrentCamera
 -- forward declarations
 local applySkyPreset
 local triggerHeld=false
+local themeTargets = {}  -- { {obj=Instance, prop="BackgroundColor3" or "Color" or "ImageColor3" or "TextColor3"} }
+local function registerTheme(obj, prop) table.insert(themeTargets, {obj=obj, prop=prop}) end
+local function applyGuiAccent()
+    local c = Color3.fromRGB(Config.GuiAccentR, Config.GuiAccentG, Config.GuiAccentB)
+    for _,t in ipairs(themeTargets) do
+        pcall(function() t.obj[t.prop] = c end)
+    end
+end
 
 ------------------------------------------------------------
 -- THEME
@@ -181,10 +209,11 @@ local function defaultConfig()
         FlyEnabled=false, FlySpeed=60, FlyKey="F", FlyKeyName="F",
         SkyPreset="Default",
         AntiAimEnabled=false, AntiAimMode="Spin",
-        PurpleTint=false, TintIntensity=0.5, Saturation=0, TimeOfDay=14,
+        PurpleTint=false, TintIntensity=1, Saturation=0, TimeOfDay=14,
         TintR=180, TintG=100, TintB=255, SkyTint=false,
         HardLock=false,
         SkinMode="Off", SkinInvisible=false, SkinScale=1,
+        GuiAccentR=190, GuiAccentG=20, GuiAccentB=60,
         BGImageID="", BGDim=0.55, PanelTrans=0.35,
         SpinbotEnabled=false, SpinbotSpeed=30,
         HitboxEnabled=false, HitboxSize=10, HitboxTrans=0.7,
@@ -547,7 +576,9 @@ local root=Instance.new("Frame",gui)
 root.Size=UDim2.new(0,420,0,470); root.Position=UDim2.new(0,50,0.5,-235)
 root.BackgroundColor3=Theme.BG; root.BorderSizePixel=0
 root.Active=true; root.Draggable=true
-corner(root,12); stroke(root,Theme.Border,1,0.3)
+corner(root,12)
+local rootStroke=stroke(root,Theme.Border,1,0.3)
+registerTheme(rootStroke,"Color")
 
 local grad=Instance.new("UIGradient",root)
 local bgImg=Instance.new("ImageLabel",root)
@@ -601,6 +632,7 @@ tbGrad.Color=ColorSequence.new{
 local strp=Instance.new("Frame",tb)
 strp.Size=UDim2.new(0,3,1,-16); strp.Position=UDim2.new(0,14,0,8)
 strp.BackgroundColor3=Theme.Accent; strp.BorderSizePixel=0; corner(strp,2)
+registerTheme(strp,"BackgroundColor3")
 
 local tt=Instance.new("TextLabel",tb)
 tt.Size=UDim2.new(1,-40,0,20); tt.Position=UDim2.new(0,26,0,6)
@@ -620,6 +652,7 @@ corner(sp,10); stroke(sp,Theme.Accent,1,0.5)
 local spDot=Instance.new("Frame",sp)
 spDot.Size=UDim2.new(0,6,0,6); spDot.Position=UDim2.new(0,8,0.5,-3)
 spDot.BackgroundColor3=Theme.Accent; spDot.BorderSizePixel=0; corner(spDot,3)
+registerTheme(spDot,"BackgroundColor3")
 local spTxt=Instance.new("TextLabel",sp)
 spTxt.Size=UDim2.new(1,-20,1,0); spTxt.Position=UDim2.new(0,18,0,0)
 spTxt.BackgroundTransparency=1; spTxt.Text="ACTIVE"; spTxt.TextColor3=Theme.Text
@@ -714,6 +747,7 @@ local function makeSlider(parent,text,min,max,get,set,step)
     bar.BackgroundColor3=Color3.fromRGB(40,25,55); bar.BorderSizePixel=0; corner(bar,2)
     local fill=Instance.new("Frame",bar)
     fill.BackgroundColor3=Theme.Accent; fill.BorderSizePixel=0; corner(fill,2)
+    registerTheme(fill,"BackgroundColor3")
     local fg=Instance.new("UIGradient",fill)
     fg.Color=ColorSequence.new{
         ColorSequenceKeypoint.new(0,Theme.Accent2),
@@ -802,6 +836,7 @@ local function makeColour(parent,text,prefix)
         b.MouseButton1Click:Connect(function()
             Config[prefix.."R"]=c[1]; Config[prefix.."G"]=c[2]; Config[prefix.."B"]=c[3]
             sw.BackgroundColor3=Color3.fromRGB(c[1],c[2],c[3])
+            if prefix=="GuiAccent" then applyGuiAccent() end
         end)
     end
 end
@@ -981,6 +1016,7 @@ local col=makeTab("COLORS")
 makeColour(col,"Visible","ColorVisible")
 makeColour(col,"Hidden","ColorHidden")
 makeColour(col,"FOV","ColorFOV")
+makeColour(col,"GUI Accent","GuiAccent")
 
 local keys=makeTab("KEYS")
 makeKeybind(keys,"Aim Key","Aim",
@@ -1100,6 +1136,7 @@ corner(wm,6); stroke(wm,Theme.Border,1,0.3)
 local wmS=Instance.new("Frame",wm)
 wmS.Size=UDim2.new(0,3,1,-8); wmS.Position=UDim2.new(0,6,0,4)
 wmS.BackgroundColor3=Theme.Accent; wmS.BorderSizePixel=0; corner(wmS,2)
+registerTheme(wmS,"BackgroundColor3")
 local wmT=Instance.new("TextLabel",wm)
 wmT.Size=UDim2.new(1,-16,1,0); wmT.Position=UDim2.new(0,14,0,0)
 wmT.BackgroundTransparency=1; wmT.Text="REVENGE  //  0 fps"
@@ -1167,10 +1204,23 @@ local function applyVisuals()
             }
         end
         if Config.FullBright then
-            Lighting.Brightness=2; Lighting.Ambient=Color3.new(1,1,1)
+            Lighting.Brightness=3; Lighting.Ambient=Color3.new(1,1,1)
             Lighting.OutdoorAmbient=Color3.new(1,1,1); Lighting.GlobalShadows=false
+            Lighting.FogStart=1e5; Lighting.FogEnd=1e9
+            for _,v in ipairs(Lighting:GetChildren()) do
+                if v:IsA("Atmosphere") and v.Name~="RevengeAtm" then
+                    v.Density=0; v.Haze=0; v.Glare=0
+                end
+                if v:IsA("Sky") and v.Name~="RevengeSky" then v.StarCount=0 end
+                if v:IsA("ColorCorrectionEffect") and v.Name~="RevengeCC" then v.Enabled=false end
+            end
         end
-        if Config.NoFog then Lighting.FogStart=0; Lighting.FogEnd=1e9 end
+        if Config.NoFog then
+            Lighting.FogStart=1e5; Lighting.FogEnd=1e9
+            for _,v in ipairs(Lighting:GetChildren()) do
+                if v:IsA("Atmosphere") and v.Name~="RevengeAtm" then v.Density=0; v.Haze=0 end
+            end
+        end
         Lighting.ClockTime = Config.TimeOfDay
     elseif savedLight then
         Lighting.Brightness=savedLight.B; Lighting.Ambient=savedLight.A
@@ -1178,6 +1228,7 @@ local function applyVisuals()
         Lighting.GlobalShadows=savedLight.GS; Lighting.FogStart=savedLight.FS; Lighting.FogEnd=savedLight.FE
         savedLight=nil
     end
+    if cc.Parent ~= Lighting then cc.Parent = Lighting end
     cc.Enabled = Config.PurpleTint
     if Config.PurpleTint then
         local target = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
