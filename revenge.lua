@@ -1195,6 +1195,21 @@ local savedLight
 local cc = Lighting:FindFirstChild("RevengeCC") or Instance.new("ColorCorrectionEffect")
 cc.Name="RevengeCC"; cc.Parent=Lighting; cc.Enabled=false
 
+-- Screen-space tint overlay (guaranteed visible, independent of game's lighting)
+local tintGui = Instance.new("ScreenGui")
+tintGui.Name = "RevengeTintOverlay"
+tintGui.IgnoreGuiInset = true
+tintGui.ResetOnSpawn = false
+tintGui.DisplayOrder = -10
+pcall(function() tintGui.Parent = CoreGui end)
+if not tintGui.Parent then tintGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+local tintFrame = Instance.new("Frame", tintGui)
+tintFrame.Size = UDim2.new(1,0,1,0)
+tintFrame.BackgroundColor3 = Color3.new(1,1,1)
+tintFrame.BackgroundTransparency = 1
+tintFrame.BorderSizePixel = 0
+tintFrame.Active = false
+
 local function applyVisuals()
     if Config.FullBright or Config.NoFog then
         if not savedLight then
@@ -1229,20 +1244,14 @@ local function applyVisuals()
         Lighting.GlobalShadows=savedLight.GS; Lighting.FogStart=savedLight.FS; Lighting.FogEnd=savedLight.FE
         savedLight=nil
     end
-    if not cc or not cc.Parent or cc.Parent ~= Lighting then
-        cc = Instance.new("ColorCorrectionEffect")
-        cc.Name = "RevengeCC"; cc.Parent = Lighting
-    end
-    cc.Enabled = Config.PurpleTint
+    -- Screen overlay tint (always visible, independent of game)
     if Config.PurpleTint then
-        local target = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
-        cc.TintColor = Color3.new(1,1,1):Lerp(target, Config.TintIntensity)
-        cc.Saturation = Config.Saturation + Config.TintIntensity * 0.5
-        cc.Contrast = Config.TintIntensity * 0.15
-        cc.Brightness = -Config.TintIntensity * 0.1
+        tintFrame.BackgroundColor3 = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
+        tintFrame.BackgroundTransparency = 1 - (Config.TintIntensity * 0.6)
     else
-        cc.Saturation = 0; cc.Contrast = 0; cc.Brightness = 0
+        tintFrame.BackgroundTransparency = 1
     end
+    cc.Enabled = false  -- using overlay instead
     local tatm = Lighting:FindFirstChild("RevengeTintAtm")
     if Config.SkyTint and Config.PurpleTint then
         if not tatm then tatm = Instance.new("Atmosphere", Lighting); tatm.Name="RevengeTintAtm" end
