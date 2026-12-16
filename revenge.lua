@@ -983,8 +983,6 @@ warnLbl.Size=UDim2.new(1,-4,0,30); warnLbl.BackgroundTransparency=1
 warnLbl.Text="// RISKY — may trigger anticheat ban"
 warnLbl.TextColor3=Theme.Bad; warnLbl.Font=Enum.Font.Code; warnLbl.TextSize=11
 warnLbl.TextXAlignment=Enum.TextXAlignment.Left
-makeToggle(risky,"Spinbot [RISKY]",function() return Config.SpinbotEnabled end,function(v) Config.SpinbotEnabled=v end)
-makeSlider(risky,"Spin Speed",5,90,function() return Config.SpinbotSpeed end,function(v) Config.SpinbotSpeed=v end,1)
 makeToggle(risky,"Hitbox Expander [RISKY]",function() return Config.HitboxEnabled end,function(v) Config.HitboxEnabled=v end)
 makeSlider(risky,"Hitbox Size",2,30,function() return Config.HitboxSize end,function(v) Config.HitboxSize=v end,1)
 makeSlider(risky,"Hitbox Transparency",0,1,function() return Config.HitboxTrans end,function(v) Config.HitboxTrans=v end,0.05)
@@ -1231,16 +1229,19 @@ local function applyVisuals()
         Lighting.GlobalShadows=savedLight.GS; Lighting.FogStart=savedLight.FS; Lighting.FogEnd=savedLight.FE
         savedLight=nil
     end
-    if cc.Parent ~= Lighting then cc.Parent = Lighting end
+    if not cc or not cc.Parent or cc.Parent ~= Lighting then
+        cc = Instance.new("ColorCorrectionEffect")
+        cc.Name = "RevengeCC"; cc.Parent = Lighting
+    end
     cc.Enabled = Config.PurpleTint
     if Config.PurpleTint then
         local target = Color3.fromRGB(Config.TintR, Config.TintG, Config.TintB)
-        local white  = Color3.new(1,1,1)
-        cc.TintColor = white:Lerp(target, Config.TintIntensity)
-        cc.Saturation = Config.Saturation
-        cc.Contrast = 0
+        cc.TintColor = Color3.new(1,1,1):Lerp(target, Config.TintIntensity)
+        cc.Saturation = Config.Saturation + Config.TintIntensity * 0.5
+        cc.Contrast = Config.TintIntensity * 0.15
+        cc.Brightness = -Config.TintIntensity * 0.1
     else
-        cc.Saturation = 0; cc.Contrast = 0
+        cc.Saturation = 0; cc.Contrast = 0; cc.Brightness = 0
     end
     local tatm = Lighting:FindFirstChild("RevengeTintAtm")
     if Config.SkyTint and Config.PurpleTint then
@@ -1328,9 +1329,12 @@ local function skyGuard()
 end
 
 local function noclipStep()
+    if not Config.NoClip then return end
     local char=LocalPlayer.Character; if not char then return end
     for _,p in ipairs(char:GetDescendants()) do
-        if p:IsA("BasePart") then p.CanCollide = not Config.NoClip and p.CanCollide or not Config.NoClip end
+        if p:IsA("BasePart") and p.CanCollide then
+            p.CanCollide = false
+        end
     end
 end
 
@@ -1476,7 +1480,7 @@ table.insert(getgenv().RevengeTool.conns, RunService.RenderStepped:Connect(funct
     local ok,err=pcall(function()
         updateFOV(); aimStep(); silentUpdate(); triggerStep()
         speedStep(); flyStep(); antiAimStep(); skyGuard(); noclipStep(); antiSpectateStep(); skinStep()
-        spinbotStep(dt); hitboxStep(); applyVisuals()
+        hitboxStep(); applyVisuals()
         espTick=espTick+1
         if espTick >= Config.ESPRefresh then espTick=0; updateESP() end
         fa=fa+dt; fc=fc+1
